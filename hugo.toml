@@ -74,7 +74,7 @@ hasCJKLanguage = true
   # fence font, padding and corner radius by 5% against the target rendering.
   rootFontSize = "100%"
 
-  footnote = "© 2026 Đặng Minh Tú - Infomation Security UIT"
+  footnote = "© 2026 Đặng Minh Tú - Information Security UIT"
 
   # KHÔNG viết author = "..." ở đây nữa để tránh lỗi unmarshal
   [params.author]

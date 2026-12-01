@@ -137,15 +137,25 @@
    the theme's Latin Modern Roman for "Noto Serif". */
 #wrapper {
   font-family: var(--site-prose-font-family);
+  line-height: 1.65;
+  padding: 1rem max(1rem, calc(50vw - 480px));
 }
 
-/* Code fences are deliberately left alone so the theme stack applies verbatim:
-   syntax.scss declares `font-family: "Latin Modern Mono", Courier, monospace`
-   on both pre and code, which is exactly what the reference site renders.
-   A `.content code/pre` rule here would outrank the theme's own declaration and
-   silently restyle every fence, so the code font is not re-declared. Latin
-   Modern Mono is safe in this position because fences hold commands and output
-   only - no Vietnamese appears inside any ``` block on the site. */
+/* Code blocks switch to the self-hosted JetBrains Mono. The theme's
+   "Latin Modern Mono" has no Vietnamese glyphs, and several posts DO include
+   Vietnamese comments inside ``` fences (e.g. lab setup scripts), which were
+   falling back to Courier mid-line. JetBrains Mono covers Vietnamese and is
+   already loaded for UI, so fences stay consistent. */
+.content pre,
+.content code {
+  font-family: var(--site-font-family);
+}
+
+/* Keep the dark-mode toggle glued to the reading column now that #wrapper is
+   capped at 960px (it previously aligned with the theme's 15vw padding). */
+.dark-mode-toggle {
+  right: max(1rem, calc(50vw - 480px));
+}
 
 .recent-posts-list ul,
 #main.archive .post-group > ul {
