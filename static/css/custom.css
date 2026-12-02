@@ -239,6 +239,15 @@
   color: var(--fg1);
 }
 
+/* ```rsyslog blocks are tokenised in
+   layouts/_default/_markup/render-codeblock.html: the selector is a keyword,
+   the file action a string, the @host action a number token and comments stay
+   muted. Green reads too close to the cream background for paths, so file
+   actions use the link blue instead. */
+.content pre code[data-lang="rsyslog"] .s {
+  color: var(--blue);
+}
+
 /* Fenced ```bash / ```sh / ```shell / ```zsh blocks are rendered through
    Chroma's Fish lexer by layouts/_default/_markup/render-codeblock.html, because
    the shell lexer colours only what it recognises - a builtin, a number, a

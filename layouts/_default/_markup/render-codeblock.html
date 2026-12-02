@@ -15,11 +15,53 @@
        so the result is rewritten to report the language actually written in the
        fence. The tag stays truthful and the `data-lang` selectors in
        static/css/custom.css keep matching; nothing about the markup a reader
-       sees changes. */ -}}
+       sees changes.
+
+       ```rsyslog has no Chroma lexer, so its `facility.severity  action` lines
+       are tokenised inline below (selector, file/@host action, comment), and
+       ```rainerscript borrows the JavaScript lexer: RainerScript's
+       if/action/string syntax is close enough to give the block real colour. */ -}}
 {{- $lang := .Type -}}
 {{- if in (slice "bash" "sh" "shell" "zsh") $lang -}}
   {{- $html := transform.Highlight .Inner "fish" .Options -}}
   {{- $html = replaceRE `(class="language-)fish(" data-lang=")fish(")` (printf `${1}%s${2}%s${3}` $lang $lang) $html -}}
+  {{- $html | safeHTML -}}
+{{- else if eq $lang "rsyslog" -}}
+  {{- /* rsyslog's `facility.severity  action` lines have no Chroma lexer, so
+         tokenise them here: selector/keyword, file or @host action, comment. */ -}}
+  {{- $out := slice -}}
+  {{- range split .Inner "\n" -}}
+    {{- $line := . -}}
+    {{- $trim := replaceRE `^\s+` "" $line -}}
+    {{- $indent := strings.TrimSuffix $trim $line -}}
+    {{- if eq $trim "" -}}
+      {{- $out = $out | append "" -}}
+    {{- else if hasPrefix $trim "#" -}}
+      {{- $out = $out | append (printf `%s<span class="c">%s</span>` $indent (htmlEscape $trim)) -}}
+    {{- else -}}
+      {{- $token := replaceRE `\s.*$` "" $trim -}}
+      {{- $rest := strings.TrimPrefix $token $trim -}}
+      {{- $sp := replaceRE `[^ \t].*$` "" $rest -}}
+      {{- $act := strings.TrimPrefix $sp $rest -}}
+      {{- $cls := "" -}}
+      {{- if hasPrefix $act "@" -}}
+        {{- $cls = "m" -}}
+      {{- else if or (hasPrefix $act "/") (hasPrefix $act "-/") -}}
+        {{- $cls = "s" -}}
+      {{- else if or (eq $act "~") (eq $act "stop") -}}
+        {{- $cls = "nb" -}}
+      {{- end -}}
+      {{- $action := htmlEscape $act -}}
+      {{- if ne $cls "" -}}
+        {{- $action = printf `<span class="%s">%s</span>` $cls $action -}}
+      {{- end -}}
+      {{- $out = $out | append (printf `%s<span class="k">%s</span>%s%s` $indent (htmlEscape $token) (htmlEscape $sp) $action) -}}
+    {{- end -}}
+  {{- end -}}
+  <pre class="chroma"><code class="language-rsyslog" data-lang="rsyslog">{{ delimit $out "\n" | safeHTML }}</code></pre>
+{{- else if eq $lang "rainerscript" -}}
+  {{- $html := transform.Highlight .Inner "javascript" .Options -}}
+  {{- $html = replaceRE `(class="language-)javascript(" data-lang=")javascript(")` (printf `${1}%s${2}%s${3}` $lang $lang) $html -}}
   {{- $html | safeHTML -}}
 {{- else -}}
   {{- transform.Highlight .Inner $lang .Options -}}
