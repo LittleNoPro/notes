@@ -76,7 +76,7 @@
   {{ block "head" . }}{{ end }}
 </head>
 
-<body>
+<body class="{{ if .IsHome }}home{{ end }}">
   <div id="wrapper">
     {{ partial "header.html" . }}
     {{ block "main" . }}{{ end }}
