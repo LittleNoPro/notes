@@ -2,8 +2,8 @@
 title: "Windows Event Logs"
 date: 2026-11-20T15:00:00+07:00
 draft: false
-tags: ["event-logs", "forensics", "incident-response"]
-categories: ["Windows", "Security"]
+tags: ["logging", "forensics", "incident-response"]
+categories: ["Windows"]
 ---
 
 > Trong Cybersecurity Operations, quan sát là một kỹ năng cực kỳ quan trọng. Các **Security Operations Centers (SOC)** dựa vào **logs** để phát hiện các mối đe dọa, điều tra sự cố và hiểu những gì đang xảy ra trong hệ thống. Nếu không có logs, SOC sẽ mất đi khả năng truy vết hoạt động của các attacker, rất khó để xác thực các hành vi đáng ngờ hoặc tái tạo lại các sự kiện sau khi sự cố xảy ra.
@@ -721,7 +721,7 @@ Suốt Bước 2 mình đã ghi lại thời điểm của từng event trong l�
 | 12:39:57 | 4732 + 4688 | Security | Thêm `support01` vào `Administrators` (`net localgroup administrators support01 /add`) | [T1098.007 — Account Manipulation: Additional Local or Domain Groups](https://attack.mitre.org/techniques/T1098/007/) |
 | 12:40:48 | 4698 | Security | Tạo scheduled task `\OneDrive Update Check` | [T1053.005 — Scheduled Task/Job: Scheduled Task](https://attack.mitre.org/techniques/T1053/005/) |
 | 12:41:00 | 4104 | PowerShell/Operational | Payload giải mã: `Write-Output 'lab-test' \| Out-File C:\Users\Public\lab.txt` | [T1059.001 — Command and Scripting Interpreter: PowerShell](https://attack.mitre.org/techniques/T1059/001/) |
-| 12:41:22 | 104 | System | Xóa log `Windows PowerShell` — xóa dấu vết | [T1070.001 — Indicator Removal: Clear Windows Event Logs](https://attack.mitre.org/techniques/T1070/001/) |
+| 12:41:22 | 104 | System | Xóa log `Windows PowerShell` — xóa dấu vết | [T1685.005 — Disable or Modify Tools: Clear Windows Event Logs](https://attack.mitre.org/techniques/T1685/005/) |
 
 *Ghi chú:* cột MITRE ATT&CK ánh xạ mỗi event với kỹ thuật mà nó phơi bày. Một event có thể liên hệ nhiều kỹ thuật; ở đây chỉ nêu kỹ thuật chính tương ứng với từng hành động trong lab.
 

@@ -2,8 +2,8 @@
 title: "Windows Registry Fundamentals"
 date: 2025-12-15T23:30:00+07:00
 draft: false
-tags: ["forensic", "registry"]
-categories: ["Security", "Windows"]
+tags: ["forensics", "windows-internals"]
+categories: ["Windows"]
 ---
 
 > Tái cấu trúc từ series **[Windows Forensic] Registry Analysis** của RE Team — VNPT Cyber Immunity (29-04-2021):
@@ -178,7 +178,7 @@ Mục đích chính của `UsrClass.dat` là hỗ trợ registry root ảo hóa 
 
 ### Registry Editor & Registry Explorer
 
-Trước khi đi vào phân tích một Registry key nào đó, chúng ta phải chuẩn bị một số công cụ hữu ích giúp ta trong quá trình phân tích. Có khá nhiều công cụ có thể view registry nhưng mình thường sử dụng ngay **Registry Editor** mặc định trên Windows và **Registry Explorer** của tác giả Eric Zimmerman khi phân tích các registry “offline” sau khi thu thập được, Registry Explorer còn hỗ trợ decode một giá trị registry cho người phân tích một view khá dễ hiểu. Ta có thể tải **Registry Explorer** tại: [đây](https://ericzimmerman.github.io/#!index.md)
+Trước khi đi vào phân tích một Registry key nào đó, chúng ta phải chuẩn bị một số công cụ hữu ích giúp ta trong quá trình phân tích. Có khá nhiều công cụ có thể view registry nhưng mình thường sử dụng ngay **Registry Editor** mặc định trên Windows và **Registry Explorer** của tác giả Eric Zimmerman khi phân tích các registry “offline” sau khi thu thập được, Registry Explorer còn hỗ trợ decode một giá trị registry cho người phân tích một view khá dễ hiểu. Ta có thể tải **Registry Explorer** tại: [đây](https://ericzimmerman.github.io/)
 
 Giao diện Registry Editor trên Windows:
 

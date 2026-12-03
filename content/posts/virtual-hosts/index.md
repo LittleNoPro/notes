@@ -2,8 +2,8 @@
 title: "How to set up Apache virtual hosts on Ubuntu server?"
 date: 2025-09-02T23:30:00+07:00
 draft: false
-tags: ["web-server", "apache", "dns"]
-categories: ["Linux", "Networking"]
+tags: ["system-administration"]
+categories: ["Linux"]
 ---
 
 ## Virtual Hosts

@@ -272,6 +272,8 @@
   max-width: 100%;
 }
 
+
+
 @media screen and (max-width: 768px) {
   .recent-posts-list li,
   #main.archive .post-group > ul > li {
@@ -339,5 +341,57 @@
     max-width: 72rem;
     margin-left: auto;
     margin-right: auto;
+  }
+}
+
+/* --------------------------------------------------------------------------
+   Winter seasonal decoration (local preview only)
+
+   The `winter` class is added to <body> only while Hugo's dev server is
+   running (see hugo.IsServer in baseof.html). A production `hugo` build never
+   gets the class, so this stays a local experiment until it is deliberately
+   enabled by a site param or a date gate.
+
+   Design notes:
+   - Leave the cream paper background and header exactly as they are; only the
+     snowfall layer is decorative.
+   - #wrapper paints its own background over <body>, so it must become
+     transparent for the snow to show behind the reading column.
+   -------------------------------------------------------------------------- */
+body.winter #wrapper {
+  background-color: transparent;
+  position: relative;
+  z-index: 1;
+}
+
+/* Light snowfall: one fixed, repeating SVG tile behind the reading column.
+   The tile is 480x480 and the animation scrolls exactly one tile height, so
+   the loop is seamless. No JS, no canvas. */
+body.winter::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  background-image: url("../images/winter-snow.svg");
+  background-repeat: repeat;
+  background-position: 0 0;
+  background-size: 480px 480px;
+  opacity: 0.46;
+  animation: winter-snow 70s linear infinite;
+}
+
+@keyframes winter-snow {
+  to { background-position: 0 480px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  body.winter::before { animation: none; }
+}
+
+@media screen and (max-width: 640px) {
+  body.winter::before {
+    background-size: 480px 480px;
+    opacity: 0.34;
   }
 }

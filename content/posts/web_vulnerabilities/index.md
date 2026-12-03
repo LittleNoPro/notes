@@ -2,7 +2,7 @@
 title: "Web Vulnerabilities"
 date: 2026-07-30T23:30:00+07:00
 draft: false
-tags: ["web-security", "vulnerability", "pentest"]
+tags: ["appsec", "vulnerability"]
 categories: ["Security"]
 ---
 

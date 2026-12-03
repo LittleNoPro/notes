@@ -2,7 +2,7 @@
 title: "Basic knowledge of Networking"
 date: 2025-04-30T23:30:00+07:00
 draft: false
-tags: ["fundamentals", "tcp-ip", "network-security"]
+tags: ["fundamentals", "network-security"]
 categories: ["Networking"]
 ---
 

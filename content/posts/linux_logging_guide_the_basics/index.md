@@ -3,8 +3,8 @@ title: "Linux Logging Guide: The Basics"
 date: 2026-11-30T15:00:00+07:00
 draft: false
 description: "Phần đầu của series Linux Logging: logging framework, vị trí các file log trong /var/log, syslog facility/severity, rsyslog và các lệnh đọc log cơ bản."
-tags: ["event-logs", "forensics", "incident-response"]
-categories: ["Linux", "Security"]
+tags: ["logging", "forensics", "incident-response"]
+categories: ["Linux"]
 ---
 
 > **Linux** là một hệ điều hành mã nguồn mở được build trên nền tảng **Unix-like kernel**. Nó được sử dụng trong rất nhiều thiết bị như server, IoT, PC, Laptop, .... Bạn có thể thấy quen thuộc với các distro phổ biến của Linux như **Ubuntu, CentOS** và **Red Hat Enterprise Linux (RHEL)**. Các distro này được xây dựng với base giống nhau nên chúng chia sẻ **cùng một mô hình logging** (syslog, journald), dù implementation cụ thể có thể khác nhau.
@@ -232,7 +232,7 @@ Action không chỉ là ghi file:
 | `~` hoặc `stop` | Bỏ message, không ghi tiếp |
 
 ![Selector trong rsyslog quyết định message được ghi ra file, forward sang host khác hay bị bỏ](images/rsyslog-routing.png)
-*Mỗi selector khớp facility và severity, rồi thực hiện action tương ứng; rule đầu tiên khớp sẽ thắng.*
+*Mỗi selector khớp facility và severity rồi thực hiện action; các rule được xử lý theo thứ tự, và chỉ `stop` mới dừng xử lý.*
 
 Cú pháp hiện đại (RainerScript) thay selector bằng `if` và `action()`:
 
@@ -399,8 +399,8 @@ Phần tiếp theo của series sẽ đi sâu hơn vào **Advanced Concepts**: c
 ## References
 
 - [Linux Logging Guide: The Basics — CrowdStrike](https://www.crowdstrike.com/en-us/guides/linux-logging/)
-- [RFC 5424 — The Syslog Protocol](https://www.rfc-editor.org/rfc/rfc5424)
-- [RFC 3164 — The BSD Syslog Protocol](https://www.rfc-editor.org/rfc/rfc3164)
+- [RFC 5424 — The Syslog Protocol](https://www.rfc-editor.org/info/rfc5424/)
+- [RFC 3164 — The BSD Syslog Protocol](https://www.rfc-editor.org/info/rfc3164/)
 - [rsyslog documentation](https://docs.rsyslog.com/)
 - [journalctl manual](https://www.freedesktop.org/software/systemd/man/latest/journalctl.html)
 - [Linux Audit Framework 101 — Linux Audit](https://linux-audit.com/linux-audit-framework/linux-audit-framework-101-basic-rules-for-configuration/)

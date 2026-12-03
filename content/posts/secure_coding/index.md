@@ -3,7 +3,7 @@ title: "Secure Coding and Code Review"
 date: 2026-09-15T18:30:00+07:00
 draft: false
 description: "Từ code chạy đúng đến code an toàn: khái niệm nền, quy trình review dựa trên evidence, cách sửa và kiểm thử patch."
-tags: ["appsec", "code-review", "vulnerability"]
+tags: ["appsec", "vulnerability"]
 categories: ["Security"]
 ---
 
@@ -629,5 +629,5 @@ Nếu trả lời được câu đó bằng evidence và test, patch mới thậ
 ## References
 
 - [CWE: Common Weakness Enumeration](https://cwe.mitre.org/)
-- [OWASP Top 10](https://owasp.org/www-project-top-ten/)
-- [SEI CERT C Coding Standard](https://wiki.sei.cmu.edu/confluence/display/c/SEI+CERT+C+Coding+Standard)
+- [OWASP Top 10](https://owasp.org/projects/top-ten)
+- [SEI CERT C Coding Standard](https://cmu-sei.github.io/secure-coding-standards/sei-cert-c-coding-standard/)

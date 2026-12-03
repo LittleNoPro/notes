@@ -3,7 +3,7 @@ title: "Windows Architecture"
 date: 2025-11-11T16:30:00+07:00
 draft: false
 description: "Bản đồ kiến trúc Windows: ranh giới user mode và kernel mode, các thành phần của Executive, object và handle, process/thread, virtual memory, cùng các tầng API từ Win32 đến WinRT và .NET."
-tags: ["windows-internals", "kernel", "virtual-memory"]
+tags: ["windows-internals"]
 categories: ["Windows"]
 ---
 

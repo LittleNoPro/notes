@@ -2,8 +2,8 @@
 title: "Intrusion Detection and Prevention System"
 date: 2026-10-04T15:00:00+07:00
 draft: false
-tags: ["intrusion-detection", "network-security"]  
-categories: ["Networking", "Security"]
+tags: ["network-security"]
+categories: ["Networking"]
 ---
 
 ## Giới thiệu
