@@ -362,34 +362,443 @@ body.winter #wrapper {
   z-index: 1;
 }
 
-/* Light snowfall: one fixed, repeating SVG tile behind the reading column.
-   The tile is 480x480 and the animation scrolls exactly one tile height, so
-   the loop is seamless. No JS, no canvas. */
-body.winter::before {
+/* Winter palette. Only surfaces and accents are re-tinted; the syntax
+   highlighting variables (--blue, --green, ...) are left alone so code keeps
+   its colours. Light = warm paper, dark = midnight-navy winter night. */
+body.winter {
+  /* Light mode keeps the original cream paper (#fbf1c7): the post diagrams
+     are drawn on exactly that colour, so they blend into the page. */
+  --snow-dot: #4a7fb5;
+  --snow-flake: #5b8fc4;
+  --accent: #a3303a;
+  --accent-hover: #2f6b4f;
+  --frame: #2f6b4f;
+}
+
+body.darkmode.winter {
+  --bg_h: #111a2b;
+  --bg: #162033;
+  --bg_s: #1c2840;
+  --bg1: #212f49;
+  --bg2: #33466a;
+  --fg4: #a3b3c9;
+  --snow-dot: #dbe8f7;
+  --snow-flake: #ffffff;
+  --accent: #efc56b;
+  --accent-hover: #ff8f8a;
+  --frame: #7fb59a;
+}
+
+/* Two snowfall layers share one mask technique, so the colour follows the
+   theme: small dots fall slowly behind, larger crystal flakes drift faster in
+   front. Each tile scrolls exactly one tile height, so the loop is seamless. */
+body.winter::before,
+body.winter::after {
   content: "";
   position: fixed;
   inset: 0;
-  z-index: 0;
   pointer-events: none;
-  background-image: url("../images/winter-snow.svg");
   background-repeat: repeat;
-  background-position: 0 0;
-  background-size: 480px 480px;
-  opacity: 0.46;
-  animation: winter-snow 70s linear infinite;
+  -webkit-mask-repeat: repeat;
+  mask-repeat: repeat;
 }
 
-@keyframes winter-snow {
-  to { background-position: 0 480px; }
+body.winter::before {
+  z-index: 0;
+  background-color: var(--snow-dot);
+  -webkit-mask-image: url("../images/winter-snow.svg");
+  mask-image: url("../images/winter-snow.svg");
+  -webkit-mask-size: 480px 480px;
+  mask-size: 480px 480px;
+  opacity: 0.5;
+  animation: winter-snow-dots 70s linear infinite;
+}
+
+body.winter::after {
+  z-index: 0;
+  background-color: var(--snow-flake);
+  -webkit-mask-image: url("../images/winter-flakes.svg");
+  mask-image: url("../images/winter-flakes.svg");
+  -webkit-mask-size: 640px 640px;
+  mask-size: 640px 640px;
+  opacity: 0.32;
+  animation: winter-snow-flakes 110s linear infinite;
+}
+
+@keyframes winter-snow-dots {
+  to { -webkit-mask-position: 0 480px; mask-position: 0 480px; }
+}
+
+@keyframes winter-snow-flakes {
+  to { -webkit-mask-position: 0 640px; mask-position: 0 640px; }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  body.winter::before { animation: none; }
+  body.winter::before,
+  body.winter::after { animation: none; }
 }
 
 @media screen and (max-width: 640px) {
-  body.winter::before {
-    background-size: 480px 480px;
-    opacity: 0.34;
+  body.winter::before { opacity: 0.6; }
+  body.winter::after {
+    -webkit-mask-size: 480px 480px;
+    mask-size: 480px 480px;
+    opacity: 0.55;
+    animation-name: winter-snow-flakes-sm;
   }
+}
+
+@keyframes winter-snow-flakes-sm {
+  to { -webkit-mask-position: 0 480px; mask-position: 0 480px; }
+}
+
+/* Links: cranberry on paper, warm gold at night; a candy-cane underline
+   appears on hover. Tags and header links keep their own styling. */
+body.winter .content a:not(.recent-posts-tag):link,
+body.winter .content a:not(.recent-posts-tag):visited,
+body.winter #content a:not(.recent-posts-tag):link,
+body.winter #content a:not(.recent-posts-tag):visited {
+  background: linear-gradient(var(--accent), var(--accent)) 0 100% / 0 2px no-repeat;
+  color: var(--accent);
+  transition: background-size 0.25s ease, color 0.2s;
+}
+
+body.winter .content a:not(.recent-posts-tag):hover,
+body.winter #content a:not(.recent-posts-tag):hover {
+  background: repeating-linear-gradient(135deg, #b8353d 0 5px, #f4f3ec 5px 8px, #2f6b4f 8px 13px, #f4f3ec 13px 16px) 0 100% / 100% 2px no-repeat;
+  color: var(--accent-hover);
+}
+
+body.winter ::selection {
+  background-color: #a3303a;
+  color: #fff;
+}
+
+/* Sidebar boxes: thin pine-green frame instead of the heavy black outline. */
+body.winter .sidebar ul {
+  background-color: var(--bg_s);
+  border: 1px solid var(--frame);
+  border-radius: 0.6rem;
+  box-shadow: 0 1px 0 rgba(255, 255, 255, 0.35) inset, 0 2px 8px rgba(30, 50, 70, 0.08);
+}
+
+body.darkmode.winter .sidebar ul {
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.3);
+}
+
+/* Snow settles on the top edge of each sidebar box. It sits just inside the
+   rounded corners and above the frame, never over the list text. */
+body.winter .sidebar ul {
+  position: relative;
+}
+
+body.winter .sidebar ul::before {
+  background: url("../images/snow-cap.svg") repeat-x 0 0 / 80px 100%;
+  content: "";
+  filter: drop-shadow(0 0 0.5px rgba(70, 105, 145, 0.95)) drop-shadow(0 1px 1px rgba(70, 105, 145, 0.35));
+  height: 10px;
+  left: 0.55rem;
+  pointer-events: none;
+  position: absolute;
+  right: 0.55rem;
+  top: -9px;
+}
+
+body.darkmode.winter .sidebar ul::before {
+  filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.45));
+}
+
+body.winter .sidebar ul li a:hover {
+  background-color: var(--bg1);
+  color: var(--accent);
+}
+
+/* Snowflake before home headings and as list bullets inside posts. */
+body.winter #content.index h2::before {
+  color: var(--snow-dot);
+  content: "\2744";
+  font-size: 0.6em;
+  margin-right: 0.45em;
+  position: relative;
+  top: -0.15em;
+}
+
+body.winter .content article ul:not(.nav-list) > li::marker {
+  color: var(--snow-dot);
+  content: "\2744\00a0\00a0";
+  font-size: 0.8em;
+}
+
+/* Anchor the theme's absolutely positioned toggle to the header rather
+   than the page wrapper so it stays clear of the centered title. */
+body.winter #header { position: relative; }
+
+body.winter .dark-mode-toggle {
+  right: 0;
+  top: 0.05rem;
+}
+
+/* The hat rests on the L's top serif; the decoration stays outside the
+   text flow and remains click-through. */
+body.winter .site-title {
+  align-items: baseline;
+  display: inline-flex;
+  justify-content: center;
+}
+
+body.winter .christmas-title-mark {
+  display: inline-block;
+  position: relative;
+}
+
+body.winter .christmas-title-letter {
+  position: relative;
+  z-index: 1;
+}
+
+body.winter .santa-hat {
+  height: 0.875em;
+  left: -0.105em;
+  overflow: visible;
+  pointer-events: none;
+  position: absolute;
+  top: -0.25em;
+  transform: rotate(-3deg);
+  transform-origin: 40% 90%;
+  width: 1.05em;
+  z-index: 2;
+}
+
+body.winter .santa-hat-crown {
+  fill: #bd3e43;
+  stroke: #8e292e;
+  stroke-linejoin: round;
+  stroke-width: 1.4;
+}
+
+body.winter .santa-hat-fold {
+  fill: none;
+  opacity: 0.55;
+  stroke: #8e292e;
+  stroke-linecap: round;
+  stroke-width: 1.4;
+}
+
+body.winter .santa-hat-trim,
+body.winter .santa-hat-pom {
+  fill: #fff9ec;
+  stroke: #c8bba4;
+  stroke-linejoin: round;
+  stroke-width: 1.5;
+}
+
+/* Replace the neutral rule with a restrained red/cream/green candy-cane edge. */
+body.winter .head-rule {
+  background: repeating-linear-gradient(
+    135deg,
+    #a9363b 0 12px,
+    #f3e7c4 12px 24px,
+    #356b4f 24px 36px,
+    #f3e7c4 36px 48px
+  );
+  border-radius: 999px;
+  box-shadow: 0 1px 2px rgba(40, 40, 40, 0.16);
+  height: 4px;
+}
+
+/* Christmas accents for taxonomy pills. Existing links keep the same layout,
+   with colour assigned in a repeating sequence rather than a solid fill. */
+body.winter .recent-posts-tag:nth-child(3n + 1) {
+  border-color: #a9363b;
+  color: #8f292e;
+}
+
+body.winter .recent-posts-tag:nth-child(3n + 2) {
+  border-color: #356b4f;
+  color: #2f6047;
+}
+
+body.winter .recent-posts-tag:nth-child(3n) {
+  border-color: #b47d19;
+  color: #91620e;
+}
+
+body.darkmode.winter .santa-hat-crown {
+  fill: #d95358;
+  stroke: #a73338;
+}
+
+body.darkmode.winter .santa-hat-fold { stroke: #a73338; }
+
+body.darkmode.winter .santa-hat-trim,
+body.darkmode.winter .santa-hat-pom {
+  fill: #fff8e7;
+  stroke: #d5c4a1;
+}
+
+body.darkmode.winter .recent-posts-tag:nth-child(3n + 1) { color: #e06c71; }
+body.darkmode.winter .recent-posts-tag:nth-child(3n + 2) { color: #8fbd94; }
+body.darkmode.winter .recent-posts-tag:nth-child(3n) { color: #d9ad57; }
+
+@keyframes santa-wobble {
+  0%, 100% { transform: rotate(-3deg); }
+  35% { transform: rotate(-15deg) translateY(-2px); }
+  70% { transform: rotate(1deg); }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  body.winter .site-title:hover .santa-hat {
+    animation: santa-wobble 0.6s ease-in-out;
+  }
+}
+
+/* Frame post images so cream diagrams and white screenshots read as cards. */
+body.winter .content p > img,
+body.winter .content img {
+  border-radius: 0.5rem;
+  box-shadow: 0 1px 6px rgba(60, 50, 30, 0.18);
+}
+
+body.darkmode.winter .content img {
+  box-shadow: 0 2px 12px rgba(0, 0, 0, 0.45);
+}
+
+/* Terminal-style About Me. It follows the site theme (no black box): a warm
+   parchment window in light mode, a navy one in dark mode. Prompt and output
+   tokens keep the familiar shell colour roles in both. */
+body.winter {
+  --t-bg: #f6ecc8;
+  --t-bar: #eadcae;
+  --t-border: rgba(60, 50, 30, 0.2);
+  --t-text: #3c3836;
+  --t-out: #4a4540;
+  --t-title: #7c6f64;
+  --t-dim: #928374;
+  --t-user: #3f7a3a;
+  --t-host: #1c5f87;
+  --t-path: #a86a0a;
+  --t-hl: #b3282f;
+  --t-key: #3f7a3a;
+  --t-str: #a86a0a;
+  --t-link: #a3303a;
+  --t-link-hover: #2f6b4f;
+  --t-cursor: #3c3836;
+  --t-shadow: rgba(80, 60, 20, 0.16);
+}
+
+body.darkmode.winter {
+  --t-bg: #1a2640;
+  --t-bar: #223152;
+  --t-border: rgba(255, 255, 255, 0.1);
+  --t-text: #e8eef7;
+  --t-out: #c3d0e0;
+  --t-title: #8da2bd;
+  --t-dim: #7b8fab;
+  --t-user: #8fd694;
+  --t-host: #7fb2e5;
+  --t-path: #e6c66f;
+  --t-hl: #ff8f8a;
+  --t-key: #8fd694;
+  --t-str: #e6c66f;
+  --t-link: #ff8f8a;
+  --t-link-hover: #ffd1ce;
+  --t-cursor: #d6e2f0;
+  --t-shadow: rgba(0, 0, 0, 0.35);
+}
+
+body.winter .terminal {
+  background: var(--t-bg);
+  border: 1px solid var(--t-border);
+  border-radius: 0.7rem;
+  box-shadow: 0 4px 16px var(--t-shadow);
+  color: var(--t-text);
+  font-family: var(--site-font-family);
+  font-size: 0.86rem;
+  line-height: 1.6;
+  margin: 0.6rem 0 1rem;
+  overflow: hidden;
+}
+
+body.winter .terminal-bar {
+  align-items: center;
+  background: var(--t-bar);
+  display: flex;
+  gap: 0.7rem;
+  padding: 0.5rem 0.8rem;
+}
+
+body.winter .terminal-dots { display: inline-flex; gap: 0.4rem; }
+
+body.winter .terminal-dots i {
+  background: #ff5f57;
+  border-radius: 50%;
+  display: block;
+  height: 0.7rem;
+  width: 0.7rem;
+}
+
+body.winter .terminal-dots i:nth-child(2) { background: #febc2e; }
+body.winter .terminal-dots i:nth-child(3) { background: #28c840; }
+
+body.winter .terminal-title {
+  color: var(--t-title);
+  flex: 1;
+  font-size: 0.78rem;
+  margin-right: 3.4rem;
+  text-align: center;
+}
+
+body.winter .terminal-body { padding: 0.8rem 1rem 0.9rem; }
+
+body.winter .terminal .t-line { margin-top: 0.55rem; }
+body.winter .terminal .t-line:first-child { margin-top: 0; }
+body.winter .terminal .t-out { color: var(--t-out); white-space: pre-wrap; word-break: break-word; }
+
+body.winter .terminal .t-user { color: var(--t-user); font-weight: 700; }
+body.winter .terminal .t-host { color: var(--t-host); font-weight: 700; }
+body.winter .terminal .t-path { color: var(--t-path); font-weight: 700; }
+body.winter .terminal .t-at,
+body.winter .terminal .t-colon,
+body.winter .terminal .t-dollar { color: var(--t-text); }
+body.winter .terminal .t-dollar { margin-left: 0.15em; }
+body.winter .terminal .t-cmd { color: var(--t-text); font-weight: 600; }
+body.winter .terminal .t-dim { color: var(--t-dim); }
+body.winter .terminal .t-hl { color: var(--t-hl); }
+body.winter .terminal .t-key { color: var(--t-key); }
+body.winter .terminal .t-k { color: var(--t-host); display: inline-block; min-width: 11ch; }
+body.winter .terminal .t-str { color: var(--t-str); }
+
+body.winter #content .terminal a:link,
+body.winter #content .terminal a:visited {
+  background: none;
+  color: var(--t-link);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+body.winter #content .terminal a:hover {
+  background: none;
+  color: var(--t-link-hover);
+}
+
+body.winter .terminal .t-cursor {
+  animation: terminal-blink 1.1s steps(1) infinite;
+  background: var(--t-cursor);
+  display: inline-block;
+  height: 1.05em;
+  vertical-align: text-bottom;
+  width: 0.55em;
+}
+
+@keyframes terminal-blink {
+  50% { opacity: 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  body.winter .terminal .t-cursor { animation: none; }
+}
+
+@media screen and (max-width: 640px) {
+  body.winter .terminal { font-size: 0.78rem; }
+  body.winter .terminal-title { margin-right: 0; }
 }

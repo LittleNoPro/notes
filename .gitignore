@@ -4,17 +4,22 @@
 # Hugo build output and caches
 /public/
 /resources/_gen/
-/.hugo_build.lock
+.hugo_build.lock
 
 # Local tooling downloads
 /dart-sass/
 /dart-sass-*.tar.gz
 /hugo_*.deb
 
-# Local agent/tool artifacts
-/.codex
-/.playwright-mcp/
+# Local agent/tool artifacts (at any depth)
+.codex
+.claude/
+.dsh/
+.playwright-mcp/
 
-# OS/editor noise
+# Editor / OS noise
+.vscode/
+.idea/
+*.swp
 .DS_Store
 Thumbs.db
