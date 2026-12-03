@@ -345,12 +345,10 @@
 }
 
 /* --------------------------------------------------------------------------
-   Winter seasonal decoration (local preview only)
+   Winter seasonal decoration
 
-   The `winter` class is added to <body> only while Hugo's dev server is
-   running (see hugo.IsServer in baseof.html). A production `hugo` build never
-   gets the class, so this stays a local experiment until it is deliberately
-   enabled by a site param or a date gate.
+   The `winter` class is applied in baseof.html for both local previews and
+   production builds. The existing snow SVG is reused unchanged.
 
    Design notes:
    - Leave the cream paper background and header exactly as they are; only the

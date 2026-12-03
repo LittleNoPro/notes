@@ -76,7 +76,7 @@
   {{ block "head" . }}{{ end }}
 </head>
 
-<body class="{{ if .IsHome }}home{{ end }}{{ if hugo.IsServer }} winter{{ end }}">
+<body class="{{ if .IsHome }}home {{ end }}winter">
   <div id="wrapper">
     {{ partial "header.html" . }}
     {{ block "main" . }}{{ end }}
