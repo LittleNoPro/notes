@@ -14,25 +14,26 @@ document.addEventListener("DOMContentLoaded", function () {
 
     copyButton.innerHTML = svgCopy;
 
+    let resetTimer = null;
+
     copyButton.addEventListener("click", function () {
       const textToCopy = block.innerText;
 
-      copyButton.innerHTML = svgCopied;
-
+      // Show the check only after the clipboard write succeeded, and keep a
+      // single reset timer so rapid clicks do not stack timeouts.
       navigator.clipboard
         .writeText(textToCopy)
         .then(() => {
-          console.log("Text copied to clipboard: " + textToCopy);
-          setTimeout(() => {
+          copyButton.innerHTML = svgCopied;
+          clearTimeout(resetTimer);
+          resetTimer = setTimeout(() => {
             copyButton.innerHTML = svgCopy;
           }, 2000);
         })
         .catch((err) => {
           console.error("Unable to copy text to clipboard", err);
+          clearTimeout(resetTimer);
           copyButton.innerHTML = svgCopy;
-          setTimeout(() => {
-            copyButton.innerHTML = svgCopy;
-          }, 2000);
         });
     });
 
@@ -101,6 +102,6 @@ darkModeToggle.forEach((toggle) => {
 var backToTopBtn = document.getElementById("back-to-top");
 
 function topFunction() {
-  document.body.scrollTop = 0;
-  document.documentElement.scrollTop = 0;
+  const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  window.scrollTo({ top: 0, behavior: reduce ? "auto" : "smooth" });
 }

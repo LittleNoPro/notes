@@ -391,13 +391,20 @@ body.darkmode.winter {
 
 /* Two snowfall layers share one mask technique, so the colour follows the
    theme: small dots fall slowly behind, larger crystal flakes drift faster in
-   front. Each tile scrolls exactly one tile height, so the loop is seamless. */
+   front. Each layer is taller than the viewport by one tile and is translated
+   by exactly one tile height, so the loop is seamless. Animating `transform`
+   (not `mask-position`) keeps the motion on the compositor instead of
+   repainting a full-screen mask every frame. */
 body.winter::before,
 body.winter::after {
   content: "";
   position: fixed;
-  inset: 0;
+  top: -640px;
+  right: 0;
+  bottom: 0;
+  left: 0;
   pointer-events: none;
+  will-change: transform;
   background-repeat: repeat;
   -webkit-mask-repeat: repeat;
   mask-repeat: repeat;
@@ -426,11 +433,13 @@ body.winter::after {
 }
 
 @keyframes winter-snow-dots {
-  to { -webkit-mask-position: 0 480px; mask-position: 0 480px; }
+  from { transform: translate3d(0, 0, 0); }
+  to { transform: translate3d(0, 480px, 0); }
 }
 
 @keyframes winter-snow-flakes {
-  to { -webkit-mask-position: 0 640px; mask-position: 0 640px; }
+  from { transform: translate3d(0, 0, 0); }
+  to { transform: translate3d(0, 640px, 0); }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -439,17 +448,18 @@ body.winter::after {
 }
 
 @media screen and (max-width: 640px) {
-  body.winter::before { opacity: 0.6; }
+  body.winter::before { opacity: 0.4; }
   body.winter::after {
     -webkit-mask-size: 480px 480px;
     mask-size: 480px 480px;
-    opacity: 0.55;
+    opacity: 0.32;
     animation-name: winter-snow-flakes-sm;
   }
 }
 
 @keyframes winter-snow-flakes-sm {
-  to { -webkit-mask-position: 0 480px; mask-position: 0 480px; }
+  from { transform: translate3d(0, 0, 0); }
+  to { transform: translate3d(0, 480px, 0); }
 }
 
 /* Links: cranberry on paper, warm gold at night; a candy-cane underline
@@ -458,14 +468,14 @@ body.winter .content a:not(.recent-posts-tag):link,
 body.winter .content a:not(.recent-posts-tag):visited,
 body.winter #content a:not(.recent-posts-tag):link,
 body.winter #content a:not(.recent-posts-tag):visited {
-  background: linear-gradient(var(--accent), var(--accent)) 0 100% / 0 2px no-repeat;
+  background: repeating-linear-gradient(135deg, #b8353d 0 5px, #f4f3ec 5px 8px, #2f6b4f 8px 13px, #f4f3ec 13px 16px) 0 100% / 0 2px no-repeat;
   color: var(--accent);
   transition: background-size 0.25s ease, color 0.2s;
 }
 
 body.winter .content a:not(.recent-posts-tag):hover,
 body.winter #content a:not(.recent-posts-tag):hover {
-  background: repeating-linear-gradient(135deg, #b8353d 0 5px, #f4f3ec 5px 8px, #2f6b4f 8px 13px, #f4f3ec 13px 16px) 0 100% / 100% 2px no-repeat;
+  background-size: 100% 2px;
   color: var(--accent-hover);
 }
 
@@ -640,15 +650,15 @@ body.darkmode.winter .recent-posts-tag:nth-child(3n + 1) { color: #e06c71; }
 body.darkmode.winter .recent-posts-tag:nth-child(3n + 2) { color: #8fbd94; }
 body.darkmode.winter .recent-posts-tag:nth-child(3n) { color: #d9ad57; }
 
-@keyframes santa-wobble {
-  0%, 100% { transform: rotate(-3deg); }
-  35% { transform: rotate(-15deg) translateY(-2px); }
-  70% { transform: rotate(1deg); }
-}
-
+/* A transition (not a keyframe animation) lets the hat ease back smoothly
+   even if the pointer leaves mid-wobble; the overshoot easing gives the bounce. */
 @media (prefers-reduced-motion: no-preference) {
+  body.winter .santa-hat {
+    transition: transform 0.45s cubic-bezier(0.34, 1.56, 0.64, 1);
+  }
+
   body.winter .site-title:hover .santa-hat {
-    animation: santa-wobble 0.6s ease-in-out;
+    transform: rotate(-14deg) translateY(-2px);
   }
 }
 

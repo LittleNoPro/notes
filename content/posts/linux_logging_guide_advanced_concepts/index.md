@@ -9,9 +9,9 @@ categories: ["Linux"]
 
 Ở phần 1, chúng ta đã biết log nằm ở đâu, syslog chia facility/severity thế nào, rsyslog ghi file ra sao và đọc journal bằng `journalctl` như thế nào. Nhưng biết đọc log không đồng nghĩa với việc còn log để đọc. Trong production, log thường biến mất vì những lý do rất âm thầm: journald chỉ lưu trong RAM, rsyslog drop message khi collector chết, logrotate xoá bản cũ, hoặc kẻ tấn công xoá file trước khi ta kịp thu thập.
 
-Bài viết này sẽ tập trung vào ba việc: **giữ** log local đủ lâu và kiểm tra được, **gửi** log ra khỏi máy một cách đáng tin cậy, và **xoá** log theo policy thay vì để đầy đĩa hoặc mất evidence (bằng chứng log).
+Bài viết này tập trung vào ba việc: **giữ** log local đủ lâu và kiểm tra được, **gửi** log ra khỏi máy một cách đáng tin cậy, và **xoá** log theo policy thay vì để đầy đĩa hoặc mất evidence (bằng chứng log).
 
-Ví dụ xuyên suốt bài viết này là `web01` (Ubuntu) gửi log SSH/auth về `collector01`. Các lệnh và config trong bài được viết cho Ubuntu/WSL2 có systemd; distro khác có thể khác đường dẫn.
+Ví dụ xuyên suốt bài viết này là `web01` (Ubuntu) gửi log SSH/auth về `collector01`. Các lệnh và config trong bài được viết cho Ubuntu có systemd; distro khác có thể khác đường dẫn.
 
 **Một số thuật ngữ:**
 
@@ -42,14 +42,14 @@ Song song với ba trạm đó, `logrotate` quản lý các file text local mà 
 | rsyslog file | `/var/log/syslog`, `auth.log`, ... | `logrotate` |
 | remote collector (máy khác) | SIEM (hệ thống thu thập/tương quan log) hoặc storage | policy phía collector |
 
-Ba trạm này **độc lập**: journald có thể vẫn giữ log khi rsyslog chết, và ngược lại. Vì vậy có bốn kiểu mất log điển hình:
+Các trạm này hỏng **độc lập** với nhau: rsyslog chết thì journald vẫn giữ bản local, nhưng bản đó không được gửi đi đâu cả. Vì vậy có bốn kiểu mất log điển hình:
 
 - Journal chỉ lưu volatile, mất sau reboot.
 - Rsyslog queue đầy hoặc rate limit (giới hạn tần suất) drop message khi collector/mạng gặp sự cố.
 - `logrotate` xoá bản cũ trước khi ta kịp điều tra.
 - Không có bản ở máy khác, nên xoá máy là mất toàn bộ.
 
-Bài đi theo đúng dòng chảy này: journald giữ → rsyslog gửi → logrotate giữ bản local → checklist kiểm tra toàn pipeline.
+Bài đi theo đúng dòng chảy này: journald giữ → rsyslog gửi → logrotate xoá theo policy → checklist kiểm tra toàn pipeline.
 
 ## Journald Storage and Retention
 
@@ -79,11 +79,7 @@ drwxr-sr-x 2 root systemd-journal 4096 Dec  2 15:41 /var/log/journal
 $ sudo journalctl --header | head -n 12
 ```
 
-Nếu `ls` báo không có `/var/log/journal`, journal của ta đang volatile hoặc chưa từng được tạo. Đây là điểm khác biệt lớn nhất giữa một máy lab và một server cần điều tra.
-
-> **WSL:** Nếu `ps -p 1 -o comm=` không trả về `systemd`, journald không chạy và các lệnh trên sẽ không có kết quả. Bật systemd trong `/etc/wsl.conf` (`[boot]` → `systemd=true`), sau đó chạy `wsl --shutdown` rồi mở lại.
-
-<!-- TODO ảnh WSL: chụp `journalctl --disk-usage` và `ls -ld /var/log/journal` sau khi bật persistent → images/journald-storage.png -->
+Nếu `ls` báo không có `/var/log/journal`, journal của chúng ta đang volatile hoặc chưa từng được tạo. Đây là điểm khác biệt lớn nhất giữa một máy thử nghiệm và một server production cần điều tra.
 
 ### The journald.conf knobs that matter
 
@@ -113,9 +109,9 @@ ForwardToSyslog=yes
 
 Giải thích trade-off:
 
-- `SystemMaxUse` là một **soft limit** (giới hạn mềm): journald cố giữ journal dưới ngưỡng, nhưng file đang ghi có thể làm vượt một chút trước khi nó vacuum phần cũ; nó không chặn ghi log ngay như **hard limit** (giới hạn cứng).
-- `SystemKeepFree` bảo vệ phần còn lại của đĩa; cái nào chạm trước sẽ thắng.
-- `MaxRetentionSec=30day` xoá theo thời gian; nếu chỉ đặt `SystemMaxUse`, journal có thể bị xoá sớm hơn 30 ngày khi đầy.
+- `SystemMaxUse` giới hạn tổng dung lượng journal: khi chạm ngưỡng, journald xoá các file journal cũ nhất đã archive để giữ dưới ngưỡng. Nghĩa là log **có thể bị xoá sớm hơn mong đợi** nếu máy sinh log nhiều.
+- `SystemKeepFree` giữ trống một phần đĩa; hai giới hạn này cùng áp dụng và giới hạn nào chặt hơn sẽ quyết định.
+- `MaxRetentionSec=30day` xoá theo thời gian. Hai kiểu giới hạn (dung lượng và thời gian) hoạt động song song: dù đặt 30 ngày, journal vẫn có thể bị xoá sớm hơn khi chạm `SystemMaxUse`.
 - `RateLimitBurst` quá thấp sẽ drop message đúng lúc có brute-force — thời điểm ta cần log nhất.
 
 Sau khi sửa:
@@ -128,8 +124,6 @@ $ journalctl --disk-usage
 
 `--flush` chuyển các journal đang nằm trong `/run` xuống `/var/log` (nếu persistent), hữu ích ngay sau khi đổi `Storage`.
 
-<!-- TODO ảnh WSL: chụp `journalctl --disk-usage` sau khi đặt SystemMaxUse=2G → images/journald-disk-usage.png -->
-
 ### Verify journal integrity
 
 ```console
@@ -139,10 +133,10 @@ $ sudo journalctl --list-boots
 ```
 
 - `--verify` kiểm tra tính toàn vẹn của file journal; file hỏng hoặc seal sai sẽ báo lỗi.
-- `--header` cho biết journal đang đọc file nào, boot nào, trạng thái seal.
+- `--header` hiển thị thông tin header của các file journal (file ID, trạng thái, cờ như `SEALED`).
 - `--list-boots` xác định boot nào còn log — quan trọng khi điều tra một sự kiện đã qua nhiều lần reboot.
 
-Với `Seal=yes`, journald dùng forward-secure sealing (niêm phong) để phát hiện sửa đổi. Nói rõ giới hạn: sealing **không chống được root xoá cả file**, và không cứu được journal đã bị vacuum. Nó chỉ giúp phát hiện file bị sửa hoặc chuỗi seal bị đứt.
+Với `Seal=yes` và một cặp khoá tạo bằng `journalctl --setup-keys`, journald dùng forward-secure sealing (niêm phong) để phát hiện sửa đổi; khi verify, ta cần cung cấp verification key bằng `--verify-key`. Cần nói rõ giới hạn: sealing **không chống được root xoá cả file**, và không cứu được journal đã bị vacuum. Nó chỉ giúp phát hiện file bị sửa hoặc chuỗi seal bị đứt.
 
 Vacuum thủ công (xoá bớt journal cũ):
 
@@ -151,7 +145,7 @@ $ sudo journalctl --vacuum-size=1G
 $ sudo journalctl --vacuum-time=14d
 ```
 
-> **Cẩn thận:** vacuum là xoá log thật. Trước khi chạy, kiểm tra `journalctl --disk-usage` và xác nhận log đã được forward hoặc còn bản ở collector.
+> **Cẩn thận:** vacuum là xoá log thật. Trước khi chạy, ta kiểm tra `journalctl --disk-usage` và xác nhận log đã được forward hoặc còn bản ở collector.
 
 ### Rate limiting and forwarding
 
@@ -166,19 +160,17 @@ Có hai cách đưa log từ journald sang rsyslog:
 - `ForwardToSyslog=yes`: journald chuyển message sang syslog socket để rsyslog đọc.
 - rsyslog dùng module `imjournal`: rsyslog đọc trực tiếp file journal.
 
-Chọn **một** cách và kiểm tra không có bản trùng. Nếu vừa bật `ForwardToSyslog` vừa load `imjournal`, cùng một sự kiện có thể xuất hiện hai lần.
+Chúng ta chọn **một** cách và kiểm tra không có bản trùng. Nếu vừa bật `ForwardToSyslog` vừa load `imjournal`, cùng một sự kiện có thể xuất hiện hai lần.
 
 > **Takeaway:** Journald là bản local, không phải backup. Nếu attacker có root, họ có thể vacuum hoặc xoá `/var/log/journal`; `--verify` chỉ giúp phát hiện sửa đổi, không cứu được file đã mất. Log phải rời máy.
 
-<!-- TODO ảnh WSL: chụp `sudo journalctl --verify` (kết quả sạch) → images/journald-verify.png -->
-
 ## Rsyslog: Templates, Forwarding and Queues
 
-Journald giữ bản local, nhưng bản đó vẫn nằm trên máy. Rsyslog là phần đưa log ra khỏi máy; phần 1 đã nói selector/action, ở đây mình đi vào input, template, forward và queue.
+Journald giữ bản local, nhưng bản đó vẫn nằm trên máy. Rsyslog là phần đưa log ra khỏi máy; phần 1 đã nói selector/action, ở đây ta đi vào input, template, forward và queue.
 
 ### Configuration and Inputs
 
-`/etc/rsyslog.conf` gồm ba loại dòng: **global directives** (dòng cấu hình chung: quyền file, thư mục spool, template mặc định), **modules** (thành phần mở rộng, ví dụ input/output), và **rules** (quy tắc xử lý: selector hoặc `if` + action — hành động như ghi file, forward, drop message). Các file trong `/etc/rsyslog.d/*.conf` được include theo thứ tự; message có thể khớp nhiều rule, và chỉ `stop` mới dừng xử lý. Trước khi restart, kiểm tra cú pháp:
+`/etc/rsyslog.conf` gồm ba loại dòng: **global directives** (dòng cấu hình chung: quyền file, thư mục spool, template mặc định), **modules** (thành phần mở rộng, ví dụ input/output), và **rules** (quy tắc xử lý: selector hoặc `if` + action — hành động như ghi file, forward, drop message). Các file trong `/etc/rsyslog.d/*.conf` được include theo thứ tự; message có thể khớp nhiều rule, và chỉ `stop` mới dừng xử lý. Trước khi restart, ta kiểm tra cú pháp:
 
 ```console
 $ sudo rsyslogd -N1
@@ -201,7 +193,7 @@ module(load="imuxsock")
 # hoặc: module(load="imjournal" StateFile="imjournal.state")
 ```
 
-> **Lưu ý:** Đừng bật cả `imuxsock` và `imjournal` — cùng một sự kiện có thể bị thu hai lần. Chọn theo distro (Debian/Ubuntu: `imuxsock`; RHEL/CentOS: `imjournal`) và kiểm tra bằng `rsyslogd -N1` + log thực tế.
+> **Lưu ý:** Đừng để `imuxsock` và `imjournal` cùng thu một nguồn — cùng một sự kiện có thể bị ghi hai lần. Mặc định phụ thuộc distro (Debian/Ubuntu: `imuxsock`; RHEL/CentOS: `imjournal`, và `imuxsock` được cấu hình để không đọc `/dev/log`). Kiểm tra bằng `rsyslogd -N1` + log thực tế.
 
 Muốn nhận log từ máy khác:
 
@@ -210,11 +202,11 @@ module(load="imtcp")
 input(type="imtcp" port="514")
 ```
 
-Chỉ mở port này trong mạng tin cậy, giới hạn bằng firewall, và ưu tiên TLS. Mở 514 ra Internet không phải là "centralized logging", đó là một bề mặt tấn công.
+Ta chỉ nên mở port này trong mạng tin cậy, giới hạn bằng firewall, và ưu tiên TLS. Mở 514 ra Internet không phải là "centralized logging", đó là một bề mặt tấn công.
 
 ### Templates: raw, file and JSON
 
-Template (khuôn định dạng message) quyết định message được định dạng thế nào trước khi ghi file hoặc forward. Giữ `%rawmsg%` khi cần nguyên bản để điều tra; dùng JSON khi collector/SIEM cần field có cấu trúc.
+Template (khuôn định dạng message) quyết định message được định dạng thế nào trước khi ghi file hoặc forward. Ta giữ `%rawmsg%` khi cần nguyên bản để điều tra; dùng JSON khi collector/SIEM cần field có cấu trúc.
 
 Các template có sẵn:
 
@@ -239,7 +231,7 @@ Một số property (biến nội dung message) hay dùng:
 | `%hostname%` | Host gửi log |
 | `%syslogtag%` | Tag/processname kèm PID |
 | `%programname%` | Tên chương trình |
-| `%msg%` | Nội dung message (đã trim) |
+| `%msg%` | Phần nội dung message (không gồm tag) |
 | `%rawmsg%` | Message gốc, chưa qua xử lý |
 | `%syslogseverity-text%` | Tên severity (`err`, `info`, ...) |
 
@@ -249,16 +241,14 @@ Cách cũ là `$ActionFileDefaultTemplate`; cách hiện đại là chỉ địn
 action(type="omfile" file="/var/log/web01-raw.log" template="raw")
 ```
 
-Đổi template mặc định ảnh hưởng đến **mọi action không chỉ định template riêng**, nên test trên lab trước.
+Đổi template mặc định ảnh hưởng đến **mọi action không chỉ định template riêng**, nên cần kiểm tra kỹ trước khi áp dụng lên production.
 
-Gửi thử bằng `logger` (công cụ gửi message test vào syslog):
+Chúng ta gửi thử bằng `logger` (công cụ gửi message test vào syslog):
 
 ```console
 $ logger -p local0.info -t tmpl "template test"
 $ sudo grep "template test" /var/log/syslog
 ```
-
-<!-- TODO ảnh WSL: chụp `logger` + dòng log kết quả trong `/var/log/syslog` → images/rsyslog-logger.png -->
 
 ### Forwarding: UDP, TCP, TLS and RELP
 
@@ -273,54 +263,60 @@ Cú pháp hiện đại:
 action(type="omfwd" target="collector01" port="514" protocol="tcp")
 ```
 
-Ưu tiên TCP vì UDP không đảm bảo delivery và dễ mất khi mạng chập chờn. Với TLS, thêm cấu hình **stream driver** (lớp xử lý TLS của rsyslog):
+Ta ưu tiên TCP vì UDP không đảm bảo delivery và dễ mất khi mạng chập chờn. Với TLS, ta thêm cấu hình **stream driver** (lớp xử lý TLS của rsyslog):
 
 ```rsyslog
 action(type="omfwd" target="collector01" port="6514" protocol="tcp"
        StreamDriver.Name="gtls"
        StreamDriver.Mode="1"
        StreamDriver.AuthMode="x509/name"
-       StreamDriver.CAFile="/etc/rsyslog.d/ca.pem"
-       StreamDriver.CertFile="/etc/rsyslog.d/web01.pem"
-       StreamDriver.KeyFile="/etc/rsyslog.d/web01.key")
+       StreamDriver.PermittedPeers="collector01")
 ```
 
-Đây chỉ là khung tham số; ta cần PKI thật (CA — đơn vị phát hành, cert — chứng chỉ, key — khoá riêng) và cấu hình phía collector. Không dùng `AuthMode="anon"` rồi coi đó là "đã bảo mật" — TLS không xác thực chỉ mã hoá, không chống được **man-in-the-middle** (kẻ đứng giữa).
+Đường dẫn CA, cert và key không nằm trong action mà khai báo ở mức global:
 
-Nếu cần đảm bảo message được collector ack (xác nhận), `omrelp` (RELP — Reliable Event Logging Protocol, port 20514) là lựa chọn đáng xem; nó phức tạp hơn TCP thường nên chỉ dùng khi yêu cầu độ tin cậy cao.
+```rsyslog
+global(
+  DefaultNetstreamDriver="gtls"
+  DefaultNetstreamDriverCAFile="/etc/rsyslog.d/ca.pem"
+  DefaultNetstreamDriverCertFile="/etc/rsyslog.d/web01.pem"
+  DefaultNetstreamDriverKeyFile="/etc/rsyslog.d/web01.key"
+)
+```
 
-Cuối cùng, đừng quên thời gian: log từ nhiều host mà lệch giờ sẽ tạo timeline sai. Kiểm tra bằng `timedatectl` và `chronyc tracking`.
+Đây chỉ là khung tham số; chúng ta cần PKI thật (CA — đơn vị phát hành, cert — chứng chỉ, key — khoá riêng) và cấu hình phía collector. Ta không dùng `AuthMode="anon"` rồi coi đó là "đã bảo mật" — TLS không xác thực chỉ mã hoá, không chống được **man-in-the-middle** (kẻ đứng giữa).
+
+Nếu cần đảm bảo message được collector ack (xác nhận), `omrelp` (RELP — Reliable Event Logging Protocol, thường dùng port 20514) là lựa chọn đáng xem; nó phức tạp hơn TCP thường nên chỉ dùng khi yêu cầu độ tin cậy cao.
+
+Cuối cùng là thời gian: log từ nhiều host mà lệch giờ sẽ tạo timeline sai, nên ta kiểm tra bằng `timedatectl` và `chronyc tracking`.
 
 ### Queues: surviving a dead collector
 
-Đây là phần quan trọng nhất của mục rsyslog. Mặc định action dùng queue trong RAM; khi collector chết hoặc mạng down, queue đầy và message bị bỏ. Disk-assisted queue — queue dùng RAM nhưng tràn ra đĩa khi cần — giúp message sống sót:
+Đây là phần quan trọng nhất của mục rsyslog. Mặc định `omfwd` không có queue riêng và chỉ thử lại giới hạn, nên khi collector chết hoặc mạng down, message có thể bị bỏ (hoặc làm nghẽn queue chính trong RAM). Disk-assisted queue — queue dùng RAM nhưng tràn ra đĩa khi cần — giúp message sống sót:
 
 ```rsyslog
 action(type="omfwd" target="collector01" port="514" protocol="tcp"
        queue.type="linkedList" queue.filename="fwdq"
-       queue.saveOnShutdown="on"
+       queue.saveOnShutdown="on" queue.maxDiskSpace="1g"
        action.resumeRetryCount="-1")
 ```
 
 Giải thích:
 
-- `queue.type="linkedList"` — queue linh hoạt, có thể tràn ra đĩa.
+- `queue.type="linkedList"` — queue trong RAM; khi có thêm `queue.filename`, nó trở thành disk-assisted và có thể tràn ra đĩa.
 - `queue.filename="fwdq"` — tên file spool trong `$WorkDirectory` (thường `/var/spool/rsyslog`).
+- `queue.maxDiskSpace="1g"` — giới hạn dung lượng đĩa cho queue; quá ngưỡng này message vẫn bị bỏ.
 - `queue.saveOnShutdown="on"` — giữ queue khi rsyslog dừng.
 - `action.resumeRetryCount="-1"` — retry không giới hạn khi collector chưa lên.
-
-Trong lab, action này được bọc trong `if $programname == 'advq'` và trỏ về `127.0.0.1:5514` để không forward toàn bộ log; cấu hình lab ở cuối bài.
 
 ![Queue disk-assisted: memory queue khi collector còn sống, disk queue khi collector chết](images/rsyslog-queue.png)
 *Khi collector còn sống, message đi qua memory queue; khi collector chết, queue tràn xuống đĩa và gửi lại khi collector trở lại. Queue đầy hoặc đĩa đầy thì vẫn mất message.*
 
-Lab ở cuối bài đi đúng thứ tự này: collector down → gửi message → xem spool → collector lên → gửi lại. Queue không thay thế monitoring: nếu đĩa đầy, queue cũng mất. Hãy theo dõi dung lượng `/var/spool/rsyslog` và đặt giới hạn hợp lý.
-
-<!-- TODO ảnh WSL: chụp `ls -lh /var/spool/rsyslog` khi collector down + terminal `nc -l 5514` nhận lại message → images/rsyslog-queue.png -->
+Luồng hoạt động là: collector down → message được ghi xuống spool → collector lên lại → message được gửi lại. Queue không thay thế monitoring: nếu đĩa đầy, queue cũng mất. Vì vậy ta theo dõi dung lượng `/var/spool/rsyslog` và đặt giới hạn hợp lý.
 
 ### Rate limits and visibility
 
-Cả `imuxsock`, `imtcp` và `imjournal` đều có rate limit. Khi vượt ngưỡng, rsyslog drop message và ghi cảnh báo kiểu `imuxsock begins to drop messages`. Với blue team, đây là lý do phải kiểm tra log trước khi kết luận "không có sự kiện".
+`imuxsock` và `imjournal` đều có rate limit. Khi vượt ngưỡng, rsyslog drop message và ghi cảnh báo kiểu `imuxsock begins to drop messages`. Với blue team, đây là lý do phải kiểm tra log trước khi kết luận "không có sự kiện".
 
 Bật `impstats` (module thống kê nội bộ của rsyslog) để xem queue và số message bị bỏ:
 
@@ -347,11 +343,11 @@ $ systemctl status logrotate.timer
 $ ls -l /var/lib/logrotate/status
 ```
 
-`logrotate` thường chạy mỗi ngày. `maxsize` chỉ được kiểm tra khi logrotate chạy, nên file có thể vượt ngưỡng trong ngày; đừng dùng `maxsize` như một giới hạn cứng realtime.
+`logrotate` thường chạy mỗi ngày. `maxsize` chỉ được kiểm tra khi logrotate chạy, nên file có thể vượt ngưỡng trong ngày; đừng coi `maxsize` là giới hạn cứng realtime.
 
 ### Anatomy of a stanza
 
-Một **stanza** (khối cấu hình cho một hoặc nhiều file log, nằm trong `{ ... }`) thực tế trên Debian/Ubuntu thường trông như sau (rút gọn):
+Một **stanza** (khối cấu hình cho một hoặc nhiều file log, nằm trong `{ ... }`) minh hoạ dựa trên stanza mặc định của rsyslog trên Debian/Ubuntu (đã rút gọn, thêm `maxsize` để minh hoạ):
 
 ```text
 /var/log/syslog
@@ -385,11 +381,11 @@ Các **directive** (dòng cấu hình bên trong stanza) quan trọng:
 | `delaycompress` | Nén bản vừa rotate ở lần sau | Giữ bản mới nhất dạng text |
 | `create mode owner group` | Tạo file mới sau rotate | Phải khớp quyền của daemon |
 | `copytruncate` | Copy rồi cắt file gốc về 0 byte | Có **race window** (khoảng có thể mất message) |
-| `sharedscripts` | Chạy script một lần cho cả nhóm | Tránh mở lại file nhiều lần |
+| `sharedscripts` | Chạy `postrotate` một lần cho cả nhóm file | Tránh gửi HUP nhiều lần |
 | `postrotate` | Script chạy sau rotate | Gửi tín hiệu để daemon mở lại file |
 | `su user group` | Chạy dưới user/group | Dùng khi file/thư mục thuộc user khác |
 
-Điểm quan trọng nhất: **daemon đang giữ file descriptor** — đối tượng đại diện cho file đang mở — trỏ tới **inode** (số định danh của file trên đĩa) của file cũ. Nếu không gửi **HUP** (tín hiệu SIGHUP bảo daemon đóng/mở lại file), rsyslog vẫn ghi tiếp vào inode đó; file mới do `create` tạo sẽ rỗng. `copytruncate` tránh được việc này nhưng có **race window** (khoảng có thể mất message). Đó là lý do stanza có `postrotate`.
+Điểm quan trọng nhất: **daemon đang giữ file descriptor** — đối tượng đại diện cho file đang mở — trỏ tới **inode** (số định danh của file trên đĩa) của file cũ. Nếu không gửi **HUP** (tín hiệu SIGHUP bảo daemon đóng/mở lại file), rsyslog vẫn ghi tiếp vào inode đó (file đã bị đổi tên), còn file mới do `create` tạo sẽ rỗng. Đó là lý do stanza có `postrotate`.
 
 Trên Debian/Ubuntu, script là `/usr/lib/rsyslog/rsyslog-rotate`. Trên RHEL/CentOS, stanza thường dùng:
 
@@ -401,13 +397,13 @@ endscript
 
 ### create vs copytruncate
 
-- **`create`**: logrotate đổi tên file cũ, tạo file mới với mode/owner chỉ định, rồi `postrotate` gửi HUP để daemon mở file mới. An toàn hơn, không mất dòng.
+- **`create`**: logrotate đổi tên file cũ, tạo file mới với mode/owner chỉ định, rồi `postrotate` gửi HUP để daemon mở file mới. An toàn hơn, ít rủi ro mất dòng.
 - **`copytruncate`**: copy nội dung file cũ sang file mới rồi truncate file gốc. Không cần HUP, nhưng có một **race window** giữa copy và truncate; message ghi trong khoảng đó có thể mất.
 
 ![So sánh create + HUP và copytruncate khi rotate log](images/logrotate-create.png)
 *`create` + HUP đổi inode và buộc daemon reopen; `copytruncate` giữ nguyên inode và có race window giữa copy và truncate.*
 
-Với rsyslog, ưu tiên `create` + HUP (hoặc để script `rsyslog-rotate` lo). Chỉ dùng `copytruncate` khi daemon không hỗ trợ reopen và ta chấp nhận rủi ro.
+Với rsyslog, ưu tiên `create` + HUP (hoặc để script `rsyslog-rotate` lo). Chúng ta chỉ dùng `copytruncate` khi daemon không hỗ trợ reopen và chấp nhận rủi ro.
 
 ### Test and troubleshoot
 
@@ -435,7 +431,7 @@ Lỗi thường gặp:
 
 ### Retention math
 
-Trước khi chọn `rotate N`, tính dung lượng:
+Trước khi chọn `rotate N`, ta tính dung lượng:
 
 ```text
 dung lượng ≈ log mỗi ngày × số ngày giữ × hệ số nén
@@ -443,21 +439,19 @@ dung lượng ≈ log mỗi ngày × số ngày giữ × hệ số nén
 
 Ví dụ: 500MB/ngày, giữ 14 ngày, nén còn ~10% → khoảng 700MB cho bản nén, cộng file hiện tại. Nếu đĩa chỉ còn 1GB, policy này không an toàn.
 
-Retention phải khớp yêu cầu điều tra. Nếu ta cần điều tra sự cố 30 ngày trước, `rotate 4` + weekly chỉ giữ khoảng 28 ngày — không đủ; `rotate 7` + weekly giữ khoảng 49 ngày — đủ. Hãy tính theo ngày thực tế của distro, đừng chỉ nhìn con số `rotate`.
+Retention phải khớp yêu cầu điều tra. Nếu chúng ta cần điều tra sự cố 60 ngày trước, `rotate 4` + weekly chỉ giữ khoảng 4–5 tuần (28–35 ngày) — không đủ; `rotate 10` + weekly giữ khoảng 10–11 tuần (70–77 ngày) — đủ. Hãy quy ra số ngày thực tế theo chu kỳ rotate, đừng chỉ nhìn con số `rotate`.
 
 > **Takeaway:** `logrotate` là nơi evidence biến mất một cách hợp pháp. Hãy biết chính xác log được giữ bao lâu, và đảm bảo bản ở máy khác còn trước khi bản local bị xoá.
 
-<!-- TODO ảnh WSL: chụp `logrotate -d` + `ls -li /var/log/lab.log*` trước/sau khi rotate → images/logrotate-inode.png -->
-
 ## Putting It Together: A Blue-Team Checklist
 
-Ba mảnh đã rõ: journald giữ, rsyslog gửi, logrotate xoá. Giờ ghép lại thành checklist khi nhận server mới:
+Ba mảnh đã rõ: journald giữ, rsyslog gửi, logrotate xoá. Giờ ta ghép lại thành checklist khi nhận server mới:
 
 1. `journalctl --disk-usage` và `ls -ld /var/log/journal` — journal có persistent không?
 2. `sudo journalctl --verify` — journal có hỏng/seal lỗi không?
 3. `sudo journalctl -u systemd-journald | grep -i suppressed` — có drop vì rate limit không?
 4. `sudo rsyslogd -N1` — config rsyslog có hợp lệ không?
-5. `sudo ss -lntup | grep 514` (xem socket đang listen) — có ai đang listen không? Có đúng interface không?
+5. `sudo ss -lntup | grep -E ':(514|6514)'` (xem socket đang listen) — có ai đang listen không? Có đúng interface không?
 6. Kiểm tra action forward có `queue.type="linkedList"` và `action.resumeRetryCount="-1"` chưa.
 7. `systemctl list-timers | grep logrotate` — logrotate có chạy không?
 8. `ls -li /var/log/auth.log*` — rotation có tạo file mới đúng không?
@@ -466,7 +460,7 @@ Ba mảnh đã rõ: journald giữ, rsyslog gửi, logrotate xoá. Giờ ghép l
 
 ## Conclusion
 
-Advanced Concepts không dạy thêm nhiều lệnh mới. Nó thay đổi cách nhìn: log không tự tồn tại, mà đi qua ba trạm **giữ – gửi – xoá**, và mỗi trạm đều có thể làm mất evidence.
+Bài này không chỉ thêm lệnh mới mà thay đổi cách nhìn: log không tự tồn tại, mà đi qua ba trạm **giữ – gửi – xoá**, và mỗi trạm đều có thể làm mất evidence.
 
 Ba câu cần nhớ:
 
@@ -474,7 +468,7 @@ Ba câu cần nhớ:
 2. **Rsyslog phải forward bằng TCP/TLS, có disk queue, và được monitor.**
 3. **Logrotate phải giữ đủ lâu, reopen file đúng cách, và không xoá trước khi collector nhận.**
 
-Phần tiếp theo của series sẽ đi vào **auditd** — một subsystem riêng, khá đồ sộ, hứa hẹn ở phần 1 — và sau đó là cách đưa log vào SIEM, parse và viết detection.
+Phần tiếp theo của series sẽ đi vào **auditd** — một subsystem riêng và khá đồ sộ, đã hẹn ở phần 1 — và sau đó là cách đưa log vào SIEM, parse và viết detection.
 
 ## References
 
