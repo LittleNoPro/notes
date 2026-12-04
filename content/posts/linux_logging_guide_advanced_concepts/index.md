@@ -7,33 +7,28 @@ tags: ["logging", "forensics", "incident-response"]
 categories: ["Linux"]
 ---
 
-Ở phần 1, chúng ta đã biết log nằm ở đâu, syslog chia facility/severity thế nào, rsyslog ghi file ra sao và đọc journal bằng `journalctl` như thế nào. Nhưng biết đọc log không đồng nghĩa với việc còn log để đọc. Trong production, log thường biến mất vì những lý do rất âm thầm: journald chỉ lưu trong RAM, rsyslog drop message khi collector chết, logrotate xoá bản cũ, hoặc kẻ tấn công xoá file trước khi bạn kịp thu thập.
+Ở phần 1, chúng ta đã biết log nằm ở đâu, syslog chia facility/severity thế nào, rsyslog ghi file ra sao và đọc journal bằng `journalctl` như thế nào. Nhưng biết đọc log không đồng nghĩa với việc còn log để đọc. Trong production, log thường biến mất vì những lý do rất âm thầm: journald chỉ lưu trong RAM, rsyslog drop message khi collector chết, logrotate xoá bản cũ, hoặc kẻ tấn công xoá file trước khi ta kịp thu thập.
 
-Phần 2 không dạy lại selector, facility hay các filter `journalctl` cơ bản — những thứ đó đã có ở [phần 1](../linux_logging_guide_the_basics/). Bài này tập trung vào ba việc: **giữ** log local đủ lâu và kiểm tra được, **gửi** log ra khỏi máy một cách đáng tin cậy, và **xoá** log theo policy thay vì để đầy đĩa hoặc mất evidence (bằng chứng log).
+Bài viết này sẽ tập trung vào ba việc: **giữ** log local đủ lâu và kiểm tra được, **gửi** log ra khỏi máy một cách đáng tin cậy, và **xoá** log theo policy thay vì để đầy đĩa hoặc mất evidence (bằng chứng log).
 
-Ví dụ xuyên suốt là `web01` (Ubuntu) gửi log SSH/auth về `collector01`. Các lệnh và config trong bài được viết cho Ubuntu/WSL2 có systemd; distro khác có thể khác đường dẫn. Đừng chạy phần lab trên production.
+Ví dụ xuyên suốt bài viết này là `web01` (Ubuntu) gửi log SSH/auth về `collector01`. Các lệnh và config trong bài được viết cho Ubuntu/WSL2 có systemd; distro khác có thể khác đường dẫn.
 
-**Thuật ngữ nhanh:**
+**Một số thuật ngữ:**
 
 - *daemon*: tiến trình chạy nền.
 - *collector*: máy nhận log tập trung.
 - *queue*: hàng đợi message chờ gửi.
-- *drop*: bỏ message khi queue đầy hoặc rate limit.
 - *journal*: nhật ký nhị phân do journald quản lý.
 - *retention*: thời gian/dung lượng giữ log.
 - *spool*: thư mục tạm chứa message/queue chờ xử lý.
 - *socket*: kênh giao tiếp local.
-
-Các khái niệm nền như journald, rsyslog, syslog đã có ở phần 1.
-
-> **Blue-team framing:** Câu hỏi của phần này không phải "đọc log thế nào" mà là "nếu ngày mai log biến mất, bạn có biết vì sao và lấy lại được không?"
 
 ## The Log Pipeline: Where Logs Can Disappear
 
 Trên một host systemd, một message đi qua ba trạm:
 
 1. **journald** nhận message từ ứng dụng, kernel và socket, rồi giữ một bản trong journal.
-2. **rsyslog** đọc journal (hoặc socket), format (định dạng) message và ghi ra file text hoặc forward (chuyển tiếp) sang máy khác.
+2. **rsyslog** đọc journal (hoặc socket), format message và ghi ra file text hoặc forward sang máy khác.
 3. **collector** nhận log từ nhiều host và giữ theo policy của nó.
 
 Song song với ba trạm đó, `logrotate` quản lý các file text local mà rsyslog tạo ra.
@@ -51,10 +46,10 @@ Ba trạm này **độc lập**: journald có thể vẫn giữ log khi rsyslog 
 
 - Journal chỉ lưu volatile, mất sau reboot.
 - Rsyslog queue đầy hoặc rate limit (giới hạn tần suất) drop message khi collector/mạng gặp sự cố.
-- `logrotate` xoá bản cũ trước khi bạn kịp điều tra.
+- `logrotate` xoá bản cũ trước khi ta kịp điều tra.
 - Không có bản ở máy khác, nên xoá máy là mất toàn bộ.
 
-Bài đi theo đúng dòng chảy này: journald giữ → rsyslog gửi → logrotate giữ bản local → checklist kiểm tra toàn pipeline. Mình đảo thứ tự so với bài nguồn (rsyslog trước journald) vì với người mới, đi từ nơi log được giữ đến nơi log được gửi dễ theo hơn.
+Bài đi theo đúng dòng chảy này: journald giữ → rsyslog gửi → logrotate giữ bản local → checklist kiểm tra toàn pipeline.
 
 ## Journald Storage and Retention
 
@@ -62,7 +57,7 @@ Phần 1 đã chỉ cách đọc journal. Câu hỏi bây giờ là: log còn đ
 
 ### Volatile and persistent storage
 
-journald có hai cách lưu: **volatile** (`/run/log/journal`, RAM, mất khi reboot) và **persistent** (`/var/log/journal`, đĩa, còn qua reboot). `Storage=` trong `/etc/systemd/journald.conf` chọn cách lưu:
+**journald** có hai cách lưu: **volatile** (`/run/log/journal`, RAM, mất khi reboot) và **persistent** (`/var/log/journal`, đĩa, còn qua reboot). `Storage=` trong `/etc/systemd/journald.conf` chọn cách lưu:
 
 | Giá trị | Hành vi |
 | --- | --- |
@@ -84,7 +79,7 @@ drwxr-sr-x 2 root systemd-journal 4096 Dec  2 15:41 /var/log/journal
 $ sudo journalctl --header | head -n 12
 ```
 
-Nếu `ls` báo không có `/var/log/journal`, journal của bạn đang volatile hoặc chưa từng được tạo. Đây là điểm khác biệt lớn nhất giữa một máy lab và một server cần điều tra.
+Nếu `ls` báo không có `/var/log/journal`, journal của ta đang volatile hoặc chưa từng được tạo. Đây là điểm khác biệt lớn nhất giữa một máy lab và một server cần điều tra.
 
 > **WSL:** Nếu `ps -p 1 -o comm=` không trả về `systemd`, journald không chạy và các lệnh trên sẽ không có kết quả. Bật systemd trong `/etc/wsl.conf` (`[boot]` → `systemd=true`), sau đó chạy `wsl --shutdown` rồi mở lại.
 
@@ -121,7 +116,7 @@ Giải thích trade-off:
 - `SystemMaxUse` là một **soft limit** (giới hạn mềm): journald cố giữ journal dưới ngưỡng, nhưng file đang ghi có thể làm vượt một chút trước khi nó vacuum phần cũ; nó không chặn ghi log ngay như **hard limit** (giới hạn cứng).
 - `SystemKeepFree` bảo vệ phần còn lại của đĩa; cái nào chạm trước sẽ thắng.
 - `MaxRetentionSec=30day` xoá theo thời gian; nếu chỉ đặt `SystemMaxUse`, journal có thể bị xoá sớm hơn 30 ngày khi đầy.
-- `RateLimitBurst` quá thấp sẽ drop message đúng lúc có brute-force — thời điểm bạn cần log nhất.
+- `RateLimitBurst` quá thấp sẽ drop message đúng lúc có brute-force — thời điểm ta cần log nhất.
 
 Sau khi sửa:
 
@@ -290,7 +285,7 @@ action(type="omfwd" target="collector01" port="6514" protocol="tcp"
        StreamDriver.KeyFile="/etc/rsyslog.d/web01.key")
 ```
 
-Đây chỉ là khung tham số; bạn cần PKI thật (CA — đơn vị phát hành, cert — chứng chỉ, key — khoá riêng) và cấu hình phía collector. Không dùng `AuthMode="anon"` rồi coi đó là "đã bảo mật" — TLS không xác thực chỉ mã hoá, không chống được **man-in-the-middle** (kẻ đứng giữa).
+Đây chỉ là khung tham số; ta cần PKI thật (CA — đơn vị phát hành, cert — chứng chỉ, key — khoá riêng) và cấu hình phía collector. Không dùng `AuthMode="anon"` rồi coi đó là "đã bảo mật" — TLS không xác thực chỉ mã hoá, không chống được **man-in-the-middle** (kẻ đứng giữa).
 
 Nếu cần đảm bảo message được collector ack (xác nhận), `omrelp` (RELP — Reliable Event Logging Protocol, port 20514) là lựa chọn đáng xem; nó phức tạp hơn TCP thường nên chỉ dùng khi yêu cầu độ tin cậy cao.
 
@@ -334,8 +329,6 @@ module(load="impstats" interval="60" severity="7")
 ```
 
 Các chỉ số được phát ra dưới dạng syslog message (tag `rsyslogd-pstats`); đọc trong file log hoặc collector tùy cấu hình. Nếu queue luôn tăng, collector hoặc mạng đang có vấn đề.
-
-> **Blue-team takeaway:** Một forwarder không có queue chỉ là "best effort": gửi được thì tốt, mất thì không biết. Nếu log không đến collector, bạn không biết cho đến khi kiểm tra — và lúc đó có thể đã quá muộn.
 
 ## Logrotate: Retention Without Losing Evidence
 
@@ -406,8 +399,6 @@ postrotate
 endscript
 ```
 
-Kiểm tra file thật trên distro của bạn thay vì copy máy móc.
-
 ### create vs copytruncate
 
 - **`create`**: logrotate đổi tên file cũ, tạo file mới với mode/owner chỉ định, rồi `postrotate` gửi HUP để daemon mở file mới. An toàn hơn, không mất dòng.
@@ -416,7 +407,7 @@ Kiểm tra file thật trên distro của bạn thay vì copy máy móc.
 ![So sánh create + HUP và copytruncate khi rotate log](images/logrotate-create.png)
 *`create` + HUP đổi inode và buộc daemon reopen; `copytruncate` giữ nguyên inode và có race window giữa copy và truncate.*
 
-Với rsyslog, ưu tiên `create` + HUP (hoặc để script `rsyslog-rotate` lo). Chỉ dùng `copytruncate` khi daemon không hỗ trợ reopen và bạn chấp nhận rủi ro.
+Với rsyslog, ưu tiên `create` + HUP (hoặc để script `rsyslog-rotate` lo). Chỉ dùng `copytruncate` khi daemon không hỗ trợ reopen và ta chấp nhận rủi ro.
 
 ### Test and troubleshoot
 
@@ -452,7 +443,7 @@ dung lượng ≈ log mỗi ngày × số ngày giữ × hệ số nén
 
 Ví dụ: 500MB/ngày, giữ 14 ngày, nén còn ~10% → khoảng 700MB cho bản nén, cộng file hiện tại. Nếu đĩa chỉ còn 1GB, policy này không an toàn.
 
-Retention phải khớp yêu cầu điều tra. Nếu bạn cần điều tra sự cố 30 ngày trước, `rotate 4` + weekly chỉ giữ khoảng 28 ngày — không đủ; `rotate 7` + weekly giữ khoảng 49 ngày — đủ. Hãy tính theo ngày thực tế của distro, đừng chỉ nhìn con số `rotate`.
+Retention phải khớp yêu cầu điều tra. Nếu ta cần điều tra sự cố 30 ngày trước, `rotate 4` + weekly chỉ giữ khoảng 28 ngày — không đủ; `rotate 7` + weekly giữ khoảng 49 ngày — đủ. Hãy tính theo ngày thực tế của distro, đừng chỉ nhìn con số `rotate`.
 
 > **Blue-team takeaway:** `logrotate` là nơi evidence biến mất một cách hợp pháp. Hãy biết chính xác log được giữ bao lâu, và đảm bảo bản ở máy khác còn trước khi bản local bị xoá.
 
@@ -483,7 +474,7 @@ Ba câu cần nhớ:
 2. **Rsyslog phải forward bằng TCP/TLS, có disk queue, và được monitor.**
 3. **Logrotate phải giữ đủ lâu, reopen file đúng cách, và không xoá trước khi collector nhận.**
 
-Phần tiếp theo của series sẽ đi vào **auditd** — một subsystem riêng, khá đồ sộ, hứa hẹn ở phần 1 — và sau đó là cách đưa log vào SIEM, parse và viết detection. Nếu bạn mới học blue team, hãy làm lab trên WSL trước khi áp dụng lên server thật.
+Phần tiếp theo của series sẽ đi vào **auditd** — một subsystem riêng, khá đồ sộ, hứa hẹn ở phần 1 — và sau đó là cách đưa log vào SIEM, parse và viết detection.
 
 ## References
 
