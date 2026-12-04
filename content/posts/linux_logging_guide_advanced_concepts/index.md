@@ -168,7 +168,7 @@ Có hai cách đưa log từ journald sang rsyslog:
 
 Chọn **một** cách và kiểm tra không có bản trùng. Nếu vừa bật `ForwardToSyslog` vừa load `imjournal`, cùng một sự kiện có thể xuất hiện hai lần.
 
-> **Blue-team takeaway:** Journald là bản local, không phải backup. Nếu attacker có root, họ có thể vacuum hoặc xoá `/var/log/journal`; `--verify` chỉ giúp phát hiện sửa đổi, không cứu được file đã mất. Log phải rời máy.
+> **Takeaway:** Journald là bản local, không phải backup. Nếu attacker có root, họ có thể vacuum hoặc xoá `/var/log/journal`; `--verify` chỉ giúp phát hiện sửa đổi, không cứu được file đã mất. Log phải rời máy.
 
 <!-- TODO ảnh WSL: chụp `sudo journalctl --verify` (kết quả sạch) → images/journald-verify.png -->
 
@@ -445,7 +445,7 @@ Ví dụ: 500MB/ngày, giữ 14 ngày, nén còn ~10% → khoảng 700MB cho b�
 
 Retention phải khớp yêu cầu điều tra. Nếu ta cần điều tra sự cố 30 ngày trước, `rotate 4` + weekly chỉ giữ khoảng 28 ngày — không đủ; `rotate 7` + weekly giữ khoảng 49 ngày — đủ. Hãy tính theo ngày thực tế của distro, đừng chỉ nhìn con số `rotate`.
 
-> **Blue-team takeaway:** `logrotate` là nơi evidence biến mất một cách hợp pháp. Hãy biết chính xác log được giữ bao lâu, và đảm bảo bản ở máy khác còn trước khi bản local bị xoá.
+> **Takeaway:** `logrotate` là nơi evidence biến mất một cách hợp pháp. Hãy biết chính xác log được giữ bao lâu, và đảm bảo bản ở máy khác còn trước khi bản local bị xoá.
 
 <!-- TODO ảnh WSL: chụp `logrotate -d` + `ls -li /var/log/lab.log*` trước/sau khi rotate → images/logrotate-inode.png -->
 
